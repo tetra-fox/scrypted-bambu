@@ -90,6 +90,7 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
   private connect() {
     const parser = new FrameParser();
     let gotFrame = false;
+    let errored = false;
     const socket = connectPrinter(this.host, CHAMBER_PORT, this.serial, this.verify);
     this.socket = socket;
     socket.setTimeout(SILENCE_TIMEOUT_MS);
@@ -118,13 +119,17 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
         );
       socket.destroy(new Error(`no frames for ${SILENCE_TIMEOUT_MS / 1000}s`));
     });
-    socket.on("error", (e) => this.console.error("chamber camera:", connectErrorMessage(e)));
+    socket.on("error", (e) => {
+      errored = true;
+      this.console.error("chamber camera:", connectErrorMessage(e));
+    });
     socket.on("close", () => {
       // a newer socket may already have replaced this one
       if (this.socket !== socket) return;
       this.socket = undefined;
       if (!this.wanted) return;
-      if (!gotFrame)
+      // an error has already said why
+      if (!gotFrame && !errored)
         this.console.error(
           "printer closed the camera connection without sending a frame, check the access code and that the printer is in lan mode"
         );
