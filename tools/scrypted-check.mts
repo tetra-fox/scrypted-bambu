@@ -58,7 +58,8 @@ try {
     inputArguments?: string[];
     mediaStreamOptions?: { video?: { codec?: string } };
   }>(stream, "x-scrypted/x-ffmpeg-input");
-  console.log("stream url:", input.url);
+  // the rtsp url carries the access code
+  console.log("stream url:", input.url?.replace(/\/\/[^@/]*@/, "//***@"));
   console.log("stream codec as advertised:", input.mediaStreamOptions?.video?.codec);
 
   // a decoded frame proves the transcoded stream plays
