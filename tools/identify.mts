@@ -5,4 +5,4 @@ if (!host || !accessCode) {
   console.error("usage: node tools/identify.mts <host> <access code>");
   process.exit(2);
 }
-console.log(JSON.stringify(await identifyPrinter(host, accessCode), null, 2));
+console.log(JSON.stringify(await identifyPrinter(host, accessCode, true), null, 2));

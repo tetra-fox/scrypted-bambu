@@ -45,6 +45,7 @@ export class ReportClient extends EventEmitter<{ report: [Report] }> {
   private readonly host: string;
   private readonly accessCode: string;
   private readonly serial: string;
+  private readonly verify: boolean;
   private readonly console: Console;
   private client?: MqttClient;
   private stopped = false;
@@ -52,11 +53,12 @@ export class ReportClient extends EventEmitter<{ report: [Report] }> {
   private retryDelay = RETRY_MIN_MS;
   private retryTimer?: NodeJS.Timeout;
 
-  constructor(host: string, accessCode: string, serial: string, console: Console) {
+  constructor(host: string, accessCode: string, serial: string, verify: boolean, console: Console) {
     super();
     this.host = host;
     this.accessCode = accessCode;
     this.serial = serial;
+    this.verify = verify;
     this.console = console;
   }
 
@@ -77,7 +79,7 @@ export class ReportClient extends EventEmitter<{ report: [Report] }> {
   }
 
   private connect() {
-    MqttClient.connect(this.host, this.accessCode).then(
+    MqttClient.connect(this.host, this.accessCode, this.serial, this.verify).then(
       (client) => this.attach(client),
       (e: Error) => {
         // a printer that is switched off would log every retry otherwise

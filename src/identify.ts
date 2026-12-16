@@ -1,7 +1,6 @@
-import { connect } from "node:tls";
-
 import { MQTT_PORT, MqttClient } from "./mqtt.ts";
 import { PUSHALL, reportTopic, requestTopic } from "./report.ts";
+import { connectErrorMessage, connectPrinter } from "./tls.ts";
 
 export interface PrinterIdentity {
   serial: string;
@@ -25,10 +24,10 @@ const REPORT_GRACE_MS = 3000;
 const TIMEOUT_MS = 10000;
 
 // the printer's certificate is issued to its serial number
-export const readSerial = (host: string): Promise<string> =>
+export const readSerial = (host: string, verify: boolean): Promise<string> =>
   new Promise((resolve, reject) => {
-    const socket = connect({ host, port: MQTT_PORT, rejectUnauthorized: false });
-    socket.once("error", reject);
+    const socket = connectPrinter(host, MQTT_PORT, undefined, verify);
+    socket.once("error", (e) => reject(new Error(connectErrorMessage(e))));
     socket.once("secureConnect", () => {
       const { CN } = socket.getPeerCertificate().subject ?? {};
       const serial = typeof CN === "string" ? CN : CN?.[0];
@@ -54,12 +53,15 @@ export const modelFromModules = (modules: VersionModule[]): string | undefined =
   return undefined;
 };
 
+// a printer that is already set up passes its serial, so a different printer at the address is refused
 export const identifyPrinter = async (
   host: string,
-  accessCode: string
+  accessCode: string,
+  verify: boolean,
+  knownSerial?: string
 ): Promise<PrinterIdentity> => {
-  const serial = await readSerial(host);
-  const client = await MqttClient.connect(host, accessCode);
+  const serial = knownSerial ?? (await readSerial(host, verify));
+  const client = await MqttClient.connect(host, accessCode, serial, verify);
   try {
     const identity: PrinterIdentity = { serial };
     let gotVersion: () => void;

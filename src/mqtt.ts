@@ -1,5 +1,7 @@
 import { EventEmitter } from "node:events";
-import { connect, type TLSSocket } from "node:tls";
+import type { TLSSocket } from "node:tls";
+
+import { connectErrorMessage, connectPrinter } from "./tls.ts";
 
 export const MQTT_PORT = 8883;
 const KEEPALIVE_S = 30;
@@ -96,10 +98,16 @@ export class MqttClient extends EventEmitter<{ message: [Message]; error: [Error
     this.socket = socket;
   }
 
-  // the printer's broker takes username bblp and the lan access code, over a self signed certificate
-  static connect(host: string, accessCode: string): Promise<MqttClient> {
+  // the printer's broker takes username bblp and the lan access code
+  static connect(
+    host: string,
+    accessCode: string,
+    serial: string,
+    verify: boolean
+  ): Promise<MqttClient> {
     return new Promise((resolve, reject) => {
-      const socket = connect({ host, port: MQTT_PORT, rejectUnauthorized: false });
+      const socket = connectPrinter(host, MQTT_PORT, serial, verify);
+      const failed = (e: Error) => reject(new Error(connectErrorMessage(e)));
       const client = new MqttClient(socket);
       // the broker answers every ping, so nothing read for 1.5x the keepalive is a dead link.
       // socket.setTimeout can't tell, the pings reset it too
@@ -112,7 +120,7 @@ export class MqttClient extends EventEmitter<{ message: [Message]; error: [Error
         );
       };
       heard();
-      socket.once("error", reject);
+      socket.once("error", failed);
       socket.on("secureConnect", () => {
         const header = Buffer.concat([
           lengthPrefixed("MQTT"),
@@ -131,7 +139,7 @@ export class MqttClient extends EventEmitter<{ message: [Message]; error: [Error
           if (type === CONNACK >> 4) {
             const code = body[1];
             if (code === 0) {
-              socket.off("error", reject);
+              socket.off("error", failed);
               socket.on("error", (e) => client.emit("error", e));
               client.pinger = setInterval(
                 () => socket.write(packet(PINGREQ, Buffer.alloc(0))),

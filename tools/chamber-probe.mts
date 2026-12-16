@@ -1,13 +1,14 @@
 import { writeFileSync } from "node:fs";
 
 import { ChamberClient } from "../src/chamber.ts";
+import { readSerial } from "../src/identify.ts";
 
 const [host, accessCode, count = "3"] = process.argv.slice(2);
 if (!host || !accessCode) {
   console.error("usage: node tools/chamber-probe.mts <host> <access code> [frames]");
   process.exit(2);
 }
-const client = new ChamberClient(host, accessCode, console);
+const client = new ChamberClient(host, accessCode, await readSerial(host, true), true, console);
 const started = Date.now();
 let n = 0;
 client.on("frame", (frame) => {

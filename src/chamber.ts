@@ -1,5 +1,7 @@
 import { EventEmitter } from "node:events";
-import { connect, type TLSSocket } from "node:tls";
+import type { TLSSocket } from "node:tls";
+
+import { connectErrorMessage, connectPrinter } from "./tls.ts";
 
 export const CHAMBER_PORT = 6000;
 const HEADER_LENGTH = 16;
@@ -51,16 +53,20 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
   latestAt = 0;
   private readonly host: string;
   private readonly accessCode: string;
+  private readonly serial: string;
+  private readonly verify: boolean;
   private readonly console: Console;
   private socket?: TLSSocket;
   private wanted = false;
   private retryDelay = RETRY_MIN_MS;
   private retryTimer?: NodeJS.Timeout;
 
-  constructor(host: string, accessCode: string, console: Console) {
+  constructor(host: string, accessCode: string, serial: string, verify: boolean, console: Console) {
     super();
     this.host = host;
     this.accessCode = accessCode;
+    this.serial = serial;
+    this.verify = verify;
     this.console = console;
   }
 
@@ -84,8 +90,7 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
   private connect() {
     const parser = new FrameParser();
     let gotFrame = false;
-    // self signed certificate on the printer
-    const socket = connect({ host: this.host, port: CHAMBER_PORT, rejectUnauthorized: false });
+    const socket = connectPrinter(this.host, CHAMBER_PORT, this.serial, this.verify);
     this.socket = socket;
     socket.setTimeout(SILENCE_TIMEOUT_MS);
     socket.on("secureConnect", () => socket.write(authPacket(this.accessCode)));
@@ -113,7 +118,7 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
         );
       socket.destroy(new Error(`no frames for ${SILENCE_TIMEOUT_MS / 1000}s`));
     });
-    socket.on("error", (e) => this.console.error("chamber camera:", e.message));
+    socket.on("error", (e) => this.console.error("chamber camera:", connectErrorMessage(e)));
     socket.on("close", () => {
       // a newer socket may already have replaced this one
       if (this.socket !== socket) return;

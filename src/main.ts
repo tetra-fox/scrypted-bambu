@@ -14,7 +14,8 @@ import {
   cameraForModel,
   detectCamera,
   infoFor,
-  interfacesFor
+  interfacesFor,
+  SKIP_CERTIFICATE_CHECK_DESCRIPTION
 } from "./printer.ts";
 
 const { deviceManager } = sdk;
@@ -55,6 +56,13 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
         value: "auto",
         description:
           "auto picks by model: chamber image protocol for P1 and A1, rtsp for X1, X2D, H2 and P2. Unknown models are probed on port 322."
+      },
+      {
+        key: "skipCertificateCheck",
+        title: "Skip Certificate Check",
+        type: "boolean",
+        value: false,
+        description: SKIP_CERTIFICATE_CHECK_DESCRIPTION
       }
     ];
   }
@@ -63,7 +71,8 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
     const host = String(settings.host ?? "").trim();
     const accessCode = String(settings.accessCode ?? "").trim();
     if (!host || !accessCode) throw new Error("ip address and access code are required");
-    const identity = await identifyPrinter(host, accessCode);
+    const skipCertificateCheck = String(settings.skipCertificateCheck) === "true";
+    const identity = await identifyPrinter(host, accessCode, !skipCertificateCheck);
     const requested = String(settings.camera ?? "auto");
     const camera: CameraKind =
       requested === "auto"
@@ -80,6 +89,8 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
       info: infoFor(host, identity)
     });
     const printer = await this.getDevice(nativeId);
+    // before the address and access code, storing those connects
+    printer.storageSettings.values.skipCertificateCheck = skipCertificateCheck;
     printer.storageSettings.values.host = host;
     printer.storageSettings.values.accessCode = accessCode;
     printer.storageSettings.values.camera = camera;

@@ -80,6 +80,9 @@ export const interfacesFor = (camera: CameraKind): ScryptedInterface[] => {
   return interfaces;
 };
 
+export const SKIP_CERTIFICATE_CHECK_DESCRIPTION =
+  "The plugin only talks to a printer whose certificate is signed by Bambu Lab and issued to this printer's serial number. Turn this on if a printer newer than the plugin is refused.";
+
 // x1, x2d, h2 and p2 answer on the rtsps port, p1 and a1 do not
 export const detectCamera = (host: string): Promise<CameraKind> => {
   return new Promise((resolve) => {
@@ -115,7 +118,13 @@ class ChamberSource implements CameraSource {
   constructor(printer: BambuPrinter) {
     this.printer = printer;
     const { host, accessCode } = printer.storageSettings.values;
-    this.client = new ChamberClient(host, accessCode, printer.console);
+    this.client = new ChamberClient(
+      host,
+      accessCode,
+      printer.serial,
+      printer.verify,
+      printer.console
+    );
     this.feed = new FrameFeed(
       (count) => {
         this.feedClients = count;
@@ -268,11 +277,18 @@ export class BambuPrinter
       choices: [DEFAULT_ENCODER_ARGUMENTS],
       defaultValue: DEFAULT_ENCODER_ARGUMENTS,
       onPut: () => this.releaseCamera()
+    },
+    skipCertificateCheck: {
+      title: "Skip Certificate Check",
+      type: "boolean",
+      defaultValue: false,
+      description: SKIP_CERTIFICATE_CHECK_DESCRIPTION,
+      onPut: () => this.reconnect()
     }
   });
 
   // the native id is the serial, see createDevice
-  private readonly serial: string;
+  readonly serial: string;
   private source?: CameraSource;
   private report?: ReportClient;
   private light?: ChamberLight;
@@ -312,6 +328,10 @@ export class BambuPrinter
     this.report = undefined;
   }
 
+  get verify(): boolean {
+    return !this.storageSettings.values.skipCertificateCheck;
+  }
+
   // undefined while createDevice is storing host and access code one at a time
   private credentials() {
     const { host, accessCode } = this.storageSettings.values;
@@ -327,6 +347,7 @@ export class BambuPrinter
       credentials.host,
       credentials.accessCode,
       this.serial,
+      this.verify,
       this.console
     );
     this.report.on("report", (report) => this.onReport(report));
@@ -398,7 +419,9 @@ export class BambuPrinter
 
   async refreshInfo() {
     const { host, accessCode } = this.storageSettings.values;
-    await this.register(infoFor(host, await identifyPrinter(host, accessCode)));
+    await this.register(
+      infoFor(host, await identifyPrinter(host, accessCode, this.verify, this.serial))
+    );
   }
 
   async getSettings(): Promise<Setting[]> {

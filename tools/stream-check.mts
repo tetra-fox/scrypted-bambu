@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 
 import { ChamberClient } from "../src/chamber.ts";
 import { FrameFeed } from "../src/feed.ts";
+import { readSerial } from "../src/identify.ts";
 import {
   chamberInputArguments,
   DEFAULT_ENCODER_ARGUMENTS,
@@ -21,7 +22,7 @@ const feed = new FrameFeed(
   FRAME_PACING_MS,
   STALE_FRAME_MS
 );
-const client = new ChamberClient(host, accessCode, console);
+const client = new ChamberClient(host, accessCode, await readSerial(host, true), true, console);
 client.on("frame", (frame) => feed.push(frame));
 client.start();
 
