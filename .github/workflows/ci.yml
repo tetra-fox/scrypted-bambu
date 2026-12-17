@@ -38,6 +38,8 @@ jobs:
           cache: true
           require-lockfile: true
       - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           name=$(node -p "require('./package.json').name")
           version=$(node -p "require('./package.json').version")
@@ -49,10 +51,17 @@ jobs:
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
+          # asked on its own, a run that published and then failed leaves npm ahead of the releases
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already released"
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
       # provenance is opt in for pnpm. git checks guard local publishes, ci is on the pushed commit
       - if: steps.version.outputs.publish == 'true'
         run: pnpm publish --provenance --no-git-checks
-      - if: steps.version.outputs.publish == 'true'
+      - if: steps.version.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
@@ -74,4 +83,5 @@ jobs:
             section other -v '^(feat|fix)[(:!]'
             if [ -n "$prev" ]; then echo "https://github.com/$GITHUB_REPOSITORY/compare/$prev...$TAG"; fi
           } > notes.md
-          gh release create "$TAG" --notes-file notes.md
+          # without a target the tag goes on the tip of main, which a later push may have moved
+          gh release create "$TAG" --target "$GITHUB_SHA" --notes-file notes.md
