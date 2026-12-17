@@ -2,7 +2,7 @@ import { connect, type TLSSocket } from "node:tls";
 
 import { BAMBU_CA } from "./ca.ts";
 
-// node's codes for a certificate that fails the chain or the name check
+// node's codes for a certificate chain that does not verify
 const CERTIFICATE_ERRORS = new Set([
   "CERT_HAS_EXPIRED",
   "CERT_NOT_YET_VALID",
@@ -16,7 +16,7 @@ const WRONG_PRINTER = "ERR_TLS_CERT_ALTNAME_INVALID";
 
 // a printer's certificate is signed by bambu and issued to its serial number, with no
 // subject alt name, so node checks the serial against the common name. without a serial,
-// which is only while a printer is being added, any printer bambu signed passes
+// which is while it is being read off the certificate, any printer bambu signed passes
 export const connectPrinter = (
   host: string,
   port: number,
@@ -28,12 +28,11 @@ export const connectPrinter = (
   return connect({ host, port, ca: BAMBU_CA, checkServerIdentity: () => undefined });
 };
 
-// what to tell the user when a connection to the printer fails
 export const connectErrorMessage = (e: Error): string => {
   const code = (e as NodeJS.ErrnoException).code;
   if (code === WRONG_PRINTER)
     return "a different printer answered at this address, check the ip address";
   if (code && CERTIFICATE_ERRORS.has(code))
-    return `the printer's certificate is not signed by a bambu lab authority this plugin knows (${code}). on a new printer model, turn on Skip Certificate Check`;
+    return `the printer's certificate failed the check against the bambu lab authorities this plugin knows (${code}), for a printer newer than the plugin turn on Skip Certificate Check`;
   return e.message;
 };

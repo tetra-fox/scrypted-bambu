@@ -13,8 +13,6 @@ export class FrameFeed {
   private latestAt = 0;
   private pacer?: NodeJS.Timeout;
 
-  // resends the newest frame every paceMs while anyone is reading, until it is staleMs old.
-  // a source that went quiet then stalls readers instead of freezing them
   constructor(onClientCount: (count: number) => void, paceMs: number, staleMs: number) {
     this.onClientCount = onClientCount;
     this.paceMs = paceMs;
@@ -52,9 +50,8 @@ export class FrameFeed {
     this.latestAt = Date.now();
   }
 
-  // the printer sends a frame every second or two. ffmpeg only writes the -r duplicates for
-  // a gap once the next frame arrives, so forwarding frames as they come gives live players
-  // a burst of frames followed by silence. a steady input keeps the output steady
+  // ffmpeg writes the -r duplicates for a gap only once the next frame arrives, so frames
+  // forwarded as they come reach live players as a burst then silence
   private startPacing() {
     if (this.pacer) return;
     this.pacer = setInterval(() => {

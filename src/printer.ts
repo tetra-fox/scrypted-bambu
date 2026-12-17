@@ -80,6 +80,8 @@ export const interfacesFor = (camera: CameraKind): ScryptedInterface[] => {
   return interfaces;
 };
 
+export const ACCESS_CODE_DESCRIPTION = "The printer screen shows it under Settings, Network.";
+
 export const SKIP_CERTIFICATE_CHECK_DESCRIPTION =
   "The plugin only talks to a printer whose certificate is signed by Bambu Lab and issued to this printer's serial number. Turn this on if a printer newer than the plugin is refused.";
 
@@ -258,7 +260,7 @@ export class BambuPrinter
     accessCode: {
       title: "Access Code",
       type: "password",
-      description: "On the printer screen under Settings, Network.",
+      description: ACCESS_CODE_DESCRIPTION,
       onPut: () => this.reconnect()
     },
     camera: {
@@ -266,7 +268,7 @@ export class BambuPrinter
       choices: ["chamber", "rtsp"],
       defaultValue: "chamber",
       description:
-        "chamber: P1 and A1 series push JPEG frames on port 6000 and this plugin transcodes them. rtsp: X1, X2D, H2 and P2 series serve H.264 over RTSPS on port 322.",
+        "chamber: P1 and A1 series push JPEG frames on port 6000 and the Rebroadcast plugin transcodes them to H.264. rtsp: X1, X2D, H2 and P2 series serve H.264 over RTSPS on port 322.",
       onPut: () => this.applyCamera()
     },
     encoderArguments: {
@@ -292,7 +294,7 @@ export class BambuPrinter
   private source?: CameraSource;
   private report?: ReportClient;
   private light?: ChamberLight;
-  // last reported mode of each chamber light node
+  // mode by chamber light node, from reports and from setChamberLight
   private readonly lightModes: Record<string, string> = {};
 
   constructor(nativeId: string) {
@@ -306,7 +308,9 @@ export class BambuPrinter
     this.startReports();
     // a printer registered without the light device gets it on start
     if (!this.interfaces?.includes(ScryptedInterface.DeviceProvider))
-      this.register(undefined).catch((e: Error) => this.console.error("register:", e.message));
+      this.register(undefined).catch((e: Error) =>
+        this.console.error("printer register:", e.message)
+      );
   }
 
   private getSource(): CameraSource {

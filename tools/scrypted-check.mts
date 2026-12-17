@@ -5,7 +5,7 @@ const [scryptedHost, printerHost, accessCode] = process.argv.slice(2);
 const { SCRYPTED_USERNAME: username, SCRYPTED_PASSWORD: password } = process.env;
 if (!scryptedHost || !printerHost || !accessCode || !username || !password) {
   console.error(
-    "usage: SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts <scrypted host> <printer ip> <access code>"
+    "usage: SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts <scrypted host> <printer host> <access code>"
   );
   process.exit(2);
 }
@@ -29,7 +29,7 @@ const id = await provider.createDevice({
 const printer = sdk.systemManager.getDeviceById<ScryptedDevice & Camera & VideoCamera & Settings>(
   id
 );
-console.log("created", id, "as", JSON.stringify(printer.name), "native id", printer.nativeId);
+console.log(`created: ${id}, name ${JSON.stringify(printer.name)}, native id ${printer.nativeId}`);
 console.log("info:", JSON.stringify(printer.info));
 console.log("interfaces:", printer.interfaces.join(", "));
 const settings = await printer.getSettings();
@@ -38,7 +38,7 @@ console.log("camera setting:", camera);
 
 try {
   if (camera === "rtsp") {
-    // rtsp cameras throw on takePicture by design, snapshots come from the prebuffer
+    // takePicture throws for rtsp cameras
     console.log("snapshot: skipped for rtsp, snapshots come from the rebroadcast prebuffer");
   } else {
     const started = Date.now();
@@ -62,7 +62,7 @@ try {
   console.log("stream url:", input.url?.replace(/\/\/[^@/]*@/, "//***@"));
   console.log("stream codec as advertised:", input.mediaStreamOptions?.video?.codec);
 
-  // a decoded frame proves the transcoded stream plays
+  // a decoded frame proves the stream plays
   const frameStarted = Date.now();
   const frame = await sdk.mediaManager.convertMediaObjectToBuffer(
     await printer.getVideoStream(vso),
@@ -70,7 +70,7 @@ try {
   );
   console.log(`frame from stream: ${frame.length} bytes in ${Date.now() - frameStarted}ms`);
   await sdk.systemManager.removeDevice(id);
-  console.log("removed", id);
+  console.log("removed:", id);
 } catch (e) {
   console.error(`failed, leaving device ${id} in place for inspection:`, e);
   process.exitCode = 1;

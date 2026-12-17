@@ -1,7 +1,7 @@
 {
   "name": "@tetra-fox/scrypted-bambu",
   "version": "0.4.1",
-  "description": "Bambu Lab printer cameras for Scrypted",
+  "description": "Bambu Lab printer cameras and chamber lights for Scrypted",
   "author": "tetra",
   "license": "GPL-3.0-only",
   "repository": {

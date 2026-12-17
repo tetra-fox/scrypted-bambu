@@ -15,7 +15,6 @@ const connect = async (feed: FrameFeed) => {
   return new Promise<IncomingMessage>((resolve) => get(`http://127.0.0.1:${port}/`, resolve));
 };
 
-// reads the feed for a while and counts the multipart parts it sent
 const countParts = async (feed: FrameFeed, ms: number) => {
   const response = await connect(feed);
   let body = "";

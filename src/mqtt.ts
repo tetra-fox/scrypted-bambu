@@ -115,7 +115,8 @@ export class MqttClient extends EventEmitter<{ message: [Message]; error: [Error
       const heard = () => {
         clearTimeout(watchdog);
         watchdog = setTimeout(
-          () => socket.destroy(new Error(`silent for ${KEEPALIVE_S * 1.5}s`)),
+          () =>
+            socket.destroy(new Error(`printer sent nothing over mqtt for ${KEEPALIVE_S * 1.5}s`)),
           KEEPALIVE_S * 1500
         );
       };

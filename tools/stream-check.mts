@@ -27,8 +27,8 @@ client.on("frame", (frame) => feed.push(frame));
 client.start();
 
 const url = `http://127.0.0.1:${await feed.listen()}/`;
-// rebroadcast's default input prefix
 const args = [
+  // rebroadcast's default input prefix
   "-hide_banner",
   "-loglevel",
   "warning",
@@ -43,7 +43,7 @@ const args = [
   "null",
   "/dev/null"
 ];
-console.log("ffmpeg", args.join(" "));
+console.log("command: ffmpeg", args.join(" "));
 const ffmpeg = spawn("ffmpeg", args, { stdio: ["ignore", "pipe", "inherit"] });
 
 const progress: Record<string, string> = {};
@@ -59,7 +59,7 @@ setTimeout(() => ffmpeg.kill("SIGINT"), Number(seconds) * 1000);
 // progress is flushed on exit
 ffmpeg.on("close", () => {
   console.log(
-    `after ${((Date.now() - started) / 1000).toFixed(1)}s wall: frames=${progress.frame} out_time=${progress.out_time}`
+    `encoded: ${progress.frame} frames, out_time ${progress.out_time} in ${((Date.now() - started) / 1000).toFixed(1)}s`
   );
   client.stop();
   feed.close();

@@ -5,18 +5,19 @@
 [![license](https://img.shields.io/npm/l/@tetra-fox/scrypted-bambu)](LICENSE)
 [![downloads](https://img.shields.io/npm/dm/@tetra-fox/scrypted-bambu)](https://www.npmjs.com/package/@tetra-fox/scrypted-bambu)
 
-Scrypted support for Bambu Lab printer cameras.
+A Scrypted plugin for Bambu Lab printer cameras and chamber lights.
 
 ## Printer support
 
-| Series                                         | Camera        | Stream                          |
+| Model                                          | Camera        | Stream                          |
 | ---------------------------------------------- | ------------- | ------------------------------- |
 | P1P, P1S, A1, A1 mini                          | Chamber image | JPEG frames over TLS, port 6000 |
 | X1, X1C, X1E, H2C, H2D, H2D Pro, H2S, P2S, X2D | RTSP          | H.264 over RTSPS, port 322      |
 
-- **Chamber image**: the printer pushes about one frame per second. The plugin keeps the connection open while something is watching, serves the newest frame as the snapshot, and has the Rebroadcast plugin transcode the frames to H.264.
+- **Chamber image**: the printer pushes about one frame per second, and the Rebroadcast plugin transcodes the frames to H.264.
+- The plugin keeps the chamber image connection open while a stream or a snapshot uses it, and serves the newest frame as the snapshot.
 - **RTSP**: `rtsps://bblp:<access code>@<ip>:322/streaming/live/1` goes to Scrypted as a normal RTSP stream. Snapshots come from the Rebroadcast prebuffer.
-- The RTSP path is written from the published stream URL. It has been seen streaming on an X2D, and the other models are untested.
+- RTSP support follows the published stream URL. It streams on an X2D, and the other models are untested.
 - If an RTSP stream fails to start, switch the stream's parser to FFmpeg in the camera's Rebroadcast settings and [open an issue](https://github.com/tetra-fox/scrypted-bambu/issues/new) with the console output.
 
 ## Installation
@@ -34,16 +35,18 @@ Or search for `@tetra-fox/scrypted-bambu` under Plugins in the Scrypted manageme
 3. Enable the extensions for the new camera, such as HomeKit or NVR.
 4. For the light switch to show up on the camera's HomeKit accessory, enable HomeKit on the printer's Chamber Light device as well.
 
-| Setting                 | Description                                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| IP Address              | Address of the printer, which must be reachable from Scrypted                                                     |
-| Access Code             | LAN access code from the printer screen                                                                           |
-| Camera                  | `chamber` or `rtsp`. `auto` when adding a printer picks by model and probes port 322 for a model it does not know |
-| H.264 Encoder Arguments | FFmpeg output arguments Rebroadcast encodes the chamber frames with. Chamber image printers only                  |
-| Skip Certificate Check  | Connect without the [certificate check](#certificate-check). Default: off                                         |
-| Refresh Printer Info    | Read the model, firmware and nozzle from the printer again                                                        |
+| Setting                 | Description                                                                 |
+| ----------------------- | --------------------------------------------------------------------------- |
+| IP Address              | Address of the printer, which must be reachable from Scrypted               |
+| Access Code             | LAN access code from the printer screen                                     |
+| Camera                  | `chamber` or `rtsp`                                                         |
+| H.264 Encoder Arguments | FFmpeg output arguments Rebroadcast encodes the chamber frames with         |
+| Skip Certificate Check  | Connect without the [certificate check](#certificate-check), off by default |
+| Refresh Printer Info    | Read the model, firmware and nozzle from the printer again                  |
 
-The `setpts` filter in the encoder arguments gives the frames their timing. Further filters go after it in the same `-vf` chain.
+- When a printer is added, Camera also offers `auto`. It picks by model and probes port 322 for a model it does not know.
+- H.264 Encoder Arguments shows for chamber image printers only.
+- The `setpts` filter in the encoder arguments gives the frames their timing. Further filters go after it in the same `-vf` chain.
 
 ## Chamber light
 
@@ -54,7 +57,7 @@ Each printer gets a Chamber Light device that switches the printer's chamber lig
 A printer's certificate is signed by Bambu Lab and issued to the printer's serial number. The plugin checks both before it sends the access code on the MQTT and chamber image connections.
 
 - A device only connects to the printer it was created for. While a printer is being added its serial is unknown, and any printer Bambu Lab signed is accepted.
-- Each printer series so far came with its own signing certificate. If a printer newer than the plugin is refused, turn on Skip Certificate Check for it and [open an issue](https://github.com/tetra-fox/scrypted-bambu/issues/new).
+- X1, P1 and A1 printers share one signing certificate, and each later series has its own. If a printer newer than the plugin is refused, turn on Skip Certificate Check for it and [open an issue](https://github.com/tetra-fox/scrypted-bambu/issues/new).
 - The certificate that signs X1, P1 and A1 printers expires in April 2032.
 - Scrypted opens the RTSP stream itself, without this check.
 
@@ -76,12 +79,15 @@ pnpm build            # bundle to out/plugin.zip
 pnpm fmt              # oxfmt
 ```
 
-The tools talk to a printer directly:
+Three tools talk to a printer directly, and `scrypted-check` goes through a Scrypted server:
 
 ```sh
 node tools/identify.mts <ip> <access code>       # serial, model, firmware, nozzle
 node tools/chamber-probe.mts <ip> <access code>  # grabs frames, saves the first to /tmp/chamber-probe.jpg
-node tools/stream-check.mts <ip> <access code>   # runs the exact ffmpeg pipeline for 12s and reports output fps
+node tools/stream-check.mts <ip> <access code>   # runs the plugin's ffmpeg pipeline for 12 seconds, prints the frame count and output time
+
+# adds the printer, prints its info and the sizes of a snapshot and a stream frame, then removes it
+SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts <scrypted host> <printer ip> <access code>
 ```
 
 ## Credits

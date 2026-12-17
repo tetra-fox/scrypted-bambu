@@ -28,8 +28,7 @@ export interface Report {
   print?: { lights_report?: { node?: string; mode?: string }[] };
 }
 
-// h2 and x2 printers report chamber_light2 next to chamber_light. undefined when the report
-// carries no light list
+// h2 and x2 printers report chamber_light2 next to chamber_light
 export const chamberLightModes = (report: Report): Record<string, string> | undefined => {
   const lights = report.print?.lights_report;
   if (!lights) return undefined;
@@ -40,7 +39,6 @@ export const chamberLightModes = (report: Report): Record<string, string> | unde
   return modes;
 };
 
-// keeps an mqtt session to the printer open for its reports and for sending commands
 export class ReportClient extends EventEmitter<{ report: [Report] }> {
   private readonly host: string;
   private readonly accessCode: string;
@@ -95,7 +93,7 @@ export class ReportClient extends EventEmitter<{ report: [Report] }> {
       client.end();
       return;
     }
-    if (this.failing) this.console.log("printer mqtt connected again");
+    if (this.failing) this.console.log("printer mqtt: connected again");
     this.failing = false;
     this.client = client;
     this.retryDelay = RETRY_MIN_MS;

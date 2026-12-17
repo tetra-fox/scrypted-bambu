@@ -115,7 +115,7 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
     socket.on("timeout", () => {
       if (!gotFrame)
         this.console.error(
-          "printer accepted the camera connection but sent nothing, it is probably already serving its maximum of two camera clients (bambu studio, home assistant, ...)"
+          "chamber camera: connected but the printer sent no frame, other camera clients such as bambu studio or home assistant probably hold its stream slots"
         );
       socket.destroy(new Error(`no frames for ${SILENCE_TIMEOUT_MS / 1000}s`));
     });
@@ -131,7 +131,7 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
       // an error has already said why
       if (!gotFrame && !errored)
         this.console.error(
-          "printer closed the camera connection without sending a frame, check the access code and that the printer is in lan mode"
+          "chamber camera: printer closed the connection before sending a frame, check the access code"
         );
       this.retryTimer = setTimeout(() => {
         this.retryTimer = undefined;

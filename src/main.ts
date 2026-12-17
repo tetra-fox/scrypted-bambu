@@ -9,6 +9,7 @@ import sdk, {
 
 import { identifyPrinter } from "./identify.ts";
 import {
+  ACCESS_CODE_DESCRIPTION,
   BambuPrinter,
   type CameraKind,
   cameraForModel,
@@ -47,7 +48,7 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
         key: "accessCode",
         title: "Access Code",
         type: "password",
-        description: "On the printer screen under Settings, Network."
+        description: ACCESS_CODE_DESCRIPTION
       },
       {
         key: "camera",
