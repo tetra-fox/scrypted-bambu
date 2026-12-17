@@ -50,7 +50,9 @@ Or search for `@tetra-fox/scrypted-bambu` under Plugins in the Scrypted manageme
 
 ## Chamber light
 
-Each printer gets a Chamber Light device that switches the printer's chamber light, both of them on H2 and X2 printers. The plugin keeps an MQTT connection to the printer open for the light's state, so a switch from the printer screen or Bambu Studio shows up in Scrypted too.
+Each printer gets a Chamber Light device that switches the printer's chamber light, both of them on H2 and X2 printers.
+
+The plugin keeps an MQTT connection to the printer open for the light's state, so a switch from the printer screen or Bambu Studio shows up in Scrypted too.
 
 ## Certificate check
 
@@ -74,7 +76,7 @@ direnv allow          # or nix develop
 pnpm install
 pnpm lint             # oxfmt --check and oxlint, same as ci
 pnpm check            # tsc
-pnpm test             # unit tests
+pnpm test             # node --test over src and tools
 pnpm build            # bundle to out/plugin.zip
 pnpm fmt              # oxfmt
 ```
@@ -86,7 +88,7 @@ node tools/identify.mts [--skip-certificate-check] <host> <access code>         
 node tools/chamber-probe.mts [--skip-certificate-check] <host> <access code> [frames]    # grabs 3 frames by default, saves the first to /tmp/chamber-probe.jpg
 node tools/stream-check.mts [--skip-certificate-check] <host> <access code> [seconds]    # runs the plugin's ffmpeg pipeline, 12 seconds by default, prints the frame count and output time
 
-# adds the printer, prints its info and the sizes of a snapshot and a stream frame, then removes it
+# adds the printer, prints its info and the size of a stream frame, plus a snapshot for a chamber image printer, then removes it
 SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts [--skip-certificate-check] <scrypted host> <printer host> <access code>
 ```
 
