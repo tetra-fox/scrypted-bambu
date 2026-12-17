@@ -164,6 +164,14 @@ test("address and access code are stored trimmed", async () => {
   assert.equal(storage.get("accessCode"), "87654321");
 });
 
+test("the camera setting refuses a value outside its choices", async () => {
+  const printer = setUpPrinter("rtsp");
+  await assert.rejects(printer.putSetting("camera", "RTSP"), /camera must be chamber or rtsp/);
+  await settled();
+  assert.equal(storage.get("camera"), "rtsp");
+  assert.deepEqual(discovered, []);
+});
+
 test("createDevice refuses a camera outside its choices", async () => {
   const provider = new BambuProvider();
   await assert.rejects(

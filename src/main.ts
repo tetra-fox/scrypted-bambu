@@ -12,14 +12,18 @@ import { identifyPrinter } from "./identify.ts";
 import {
   ACCESS_CODE_DESCRIPTION,
   BambuPrinter,
+  CAMERA_KINDS,
   cameraForModel,
   detectCamera,
   infoFor,
   interfacesFor,
+  parseCamera,
   SKIP_CERTIFICATE_CHECK_DESCRIPTION
 } from "./printer.ts";
 
 const { deviceManager } = sdk;
+
+const CREATE_CAMERAS = ["auto", ...CAMERA_KINDS] as const;
 
 class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, DeviceCreator {
   private readonly printers = new Map<string, BambuPrinter>();
@@ -53,7 +57,7 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
       {
         key: "camera",
         title: "Camera",
-        choices: ["auto", "chamber", "rtsp"],
+        choices: [...CREATE_CAMERAS],
         value: "auto",
         description:
           "auto picks by model: chamber image protocol for P1 and A1, rtsp for X1, X2D, H2 and P2. Unknown models are probed on port 322."
@@ -72,9 +76,7 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
     const host = String(settings.host ?? "").trim();
     const accessCode = String(settings.accessCode ?? "").trim();
     if (!host || !accessCode) throw new Error("ip address and access code are required");
-    const requested = String(settings.camera ?? "auto");
-    if (requested !== "auto" && requested !== "chamber" && requested !== "rtsp")
-      throw new Error("camera must be auto, chamber or rtsp");
+    const requested = parseCamera(CREATE_CAMERAS, settings.camera ?? "auto");
     const skipCertificateCheck = String(settings.skipCertificateCheck) === "true";
     const identity = await identifyPrinter(host, accessCode, !skipCertificateCheck);
     const camera =

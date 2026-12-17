@@ -38,7 +38,16 @@ import { chamberLightModes, ledctrl, type Report, ReportClient } from "./report.
 
 const { deviceManager, mediaManager } = sdk;
 
-export type CameraKind = "chamber" | "rtsp";
+export const CAMERA_KINDS = ["chamber", "rtsp"] as const;
+export type CameraKind = (typeof CAMERA_KINDS)[number];
+
+// scrypted stores whatever a script or the api puts, choices only fill the dropdown
+export const parseCamera = <const T extends string>(choices: readonly T[], value: unknown): T => {
+  const choice = choices.find((known) => known === value);
+  if (!choice)
+    throw new Error(`camera must be ${choices.slice(0, -1).join(", ")} or ${choices.at(-1)}`);
+  return choice;
+};
 
 export const RTSP_PORT = 322;
 const PROBE_TIMEOUT_MS = 2000;
@@ -272,10 +281,11 @@ export class BambuPrinter
     },
     camera: {
       title: "Camera",
-      choices: ["chamber", "rtsp"],
+      choices: [...CAMERA_KINDS],
       defaultValue: "chamber",
       description:
         "chamber: P1 and A1 series push JPEG frames on port 6000 and the Rebroadcast plugin transcodes them to H.264. rtsp: X1, X2D, H2 and P2 series serve H.264 over RTSPS on port 322.",
+      mapPut: (_: unknown, value: SettingValue) => parseCamera(CAMERA_KINDS, value),
       onPut: () => this.applyCamera()
     },
     encoderArguments: {
