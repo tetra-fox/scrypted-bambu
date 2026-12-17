@@ -79,10 +79,10 @@ export const infoFor = (host: string, identity: PrinterIdentity): DeviceInformat
 });
 
 export const interfacesFor = (camera: CameraKind): ScryptedInterface[] => {
-  // the provider of the chamber light
   const interfaces = [
     ScryptedInterface.VideoCamera,
     ScryptedInterface.Settings,
+    // the chamber light is a child device of the printer
     ScryptedInterface.DeviceProvider
   ];
   // only the chamber protocol yields jpegs, rtsp snapshots come from the prebuffer
@@ -291,7 +291,7 @@ export class BambuPrinter
     encoderArguments: {
       title: "H.264 Encoder Arguments",
       description:
-        "FFmpeg output arguments the Rebroadcast plugin uses to turn chamber JPEG frames into H.264. Keep the setpts filter, it gives the frames their timing. Add further filters after it in the same -vf chain.",
+        "The Rebroadcast plugin turns chamber JPEG frames into H.264 with these FFmpeg output arguments. The setpts filter gives the frames their timing and has to stay. Further filters go after it in the same -vf chain.",
       combobox: true,
       choices: [DEFAULT_ENCODER_ARGUMENTS],
       defaultValue: DEFAULT_ENCODER_ARGUMENTS,

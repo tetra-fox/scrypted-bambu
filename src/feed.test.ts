@@ -87,7 +87,7 @@ test("pacing stops when the last reader leaves", BOUNDED, async (t) => {
   assert.equal(feed["pacer"], undefined);
 });
 
-test("pacing stops once the latest frame is stale", BOUNDED, async (t) => {
+test("a stale frame is not resent", BOUNDED, async (t) => {
   const { feed, counts } = startFeed(t, STALE_MS);
   feed.push(jpegA);
   const { response } = await attach(feed, counts);

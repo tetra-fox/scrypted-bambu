@@ -58,7 +58,7 @@ test("rejects an impossible header length", () => {
   assert.throws(() => parser.push(frame(Buffer.alloc(0))), /out of sync/);
 });
 
-test("rejects a header longer than any frame", () => {
+test("rejects a header that claims a frame over the size cap", () => {
   const parser = new FrameParser();
   const header = Buffer.alloc(16);
   header.writeUInt32LE(0xffffffff, 0);

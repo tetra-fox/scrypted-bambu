@@ -75,7 +75,7 @@ test("a publish too short for its topic is not a message", () => {
 
 const CONNACK_ACCEPTED = [0x20, 2, 0, 0];
 
-// swaps the tls connection for the given plain socket, the handshake is node's own
+// swaps the tls connection for the given plain socket, so no tls handshake runs
 const overPlainSocket = (t: TestContext, socket: net.Socket) => {
   // only the members a net.Socket has are used before secureConnect
   t.mock.method(tls, "connect", () => socket as TLSSocket);
