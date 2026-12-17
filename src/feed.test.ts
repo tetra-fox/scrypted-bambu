@@ -109,3 +109,19 @@ test("a reader that connects to a stale frame waits for the next one", BOUNDED, 
   const reader = await response;
   assert.deepEqual(await readUntil(reader, jpegB), [jpegB]);
 });
+
+test("a closed feed reports no reader count", BOUNDED, async (t) => {
+  const { feed, counts } = startFeed(t, Infinity);
+  feed.push(jpegA);
+  const { response } = await attach(feed, counts);
+  const reader = await response;
+  const reported: number[] = [];
+  counts.on("count", (count) => reported.push(count));
+  // the feed's close handler for the reader runs before the reader sees the connection end.
+  // events.once would reject on the reset that precedes the close
+  const ended = new Promise<void>((resolve) => reader.once("close", () => resolve()));
+  reader.on("error", () => {});
+  feed.close();
+  await ended;
+  assert.deepEqual(reported, []);
+});

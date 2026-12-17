@@ -26,8 +26,6 @@ const deadline = setTimeout(() => {
   process.exitCode = 1;
 }, FRAME_DEADLINE_MS);
 client.on("frame", (frame) => {
-  // stop() does not hold back the frames left in the chunk being parsed
-  if (n >= wanted) return;
   n++;
   deadline.refresh();
   console.log(

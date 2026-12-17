@@ -25,7 +25,8 @@ export class FrameFeed {
       });
       this.clients.add(response);
       response.on("close", () => {
-        this.clients.delete(response);
+        // close() has already dropped the reader
+        if (!this.clients.delete(response)) return;
         if (!this.clients.size) this.stopPacing();
         this.onClientCount(this.clients.size);
       });
@@ -87,7 +88,9 @@ export class FrameFeed {
 
   close() {
     this.stopPacing();
-    for (const client of this.clients) client.destroy();
+    const readers = [...this.clients];
+    this.clients.clear();
+    for (const reader of readers) reader.destroy();
     this.server.close();
   }
 }

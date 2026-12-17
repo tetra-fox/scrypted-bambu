@@ -116,6 +116,8 @@ export class ChamberClient extends EventEmitter<{ frame: [Buffer] }> {
         return;
       }
       for (const frame of frames) {
+        // a listener stopped the client on the frame before this one
+        if (this.socket !== socket) return;
         gotFrame = true;
         this.retryDelay = RETRY_MIN_MS;
         this.latest = frame;

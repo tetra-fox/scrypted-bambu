@@ -6,6 +6,7 @@ import { afterEach, mock, test } from "node:test";
 import { setImmediate as settled } from "node:timers/promises";
 
 import { ChamberClient } from "./chamber.ts";
+import { FrameFeed } from "./feed.ts";
 import BambuProvider from "./main.ts";
 import { MqttClient } from "./mqtt.ts";
 import { BambuPrinter } from "./printer.ts";
@@ -52,7 +53,6 @@ const setUpPrinter = (camera = "chamber") => {
 
 afterEach(() => {
   for (const printer of printers.splice(0)) printer.release();
-  mock.timers.reset();
   connects.length = 0;
 });
 
@@ -117,14 +117,31 @@ test("a failed register on a camera change is logged, not left unhandled", async
   assert.deepEqual(logged, ["printer register: rpc closed"]);
 });
 
-test("a stream nobody opens stops the chamber client after the idle time", async () => {
-  mock.timers.enable({ apis: ["setTimeout"] });
-  mock.method(ChamberClient.prototype, "start", () => {});
-  const stop = mock.method(ChamberClient.prototype, "stop", () => {});
+test("a stream nobody opens stops the chamber client after the idle time", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(ChamberClient.prototype, "start", () => {});
+  const stop = t.mock.method(ChamberClient.prototype, "stop", () => {});
   const printer = setUpPrinter();
   await printer.getVideoStream();
-  mock.timers.tick(60000);
+  t.mock.timers.tick(60000);
   assert.equal(stop.mock.callCount(), 1);
+});
+
+test("a stream request after a failed listen listens again", async (t) => {
+  t.mock.method(ChamberClient.prototype, "start", () => {});
+  t.mock.method(
+    FrameFeed.prototype,
+    "listen",
+    async () => {
+      throw new Error("listen EMFILE");
+    },
+    { times: 1 }
+  );
+  const printer = setUpPrinter();
+  await assert.rejects(printer.getVideoStream(), /listen EMFILE/);
+  const input: unknown = await printer.getVideoStream();
+  assert.ok(input && typeof input === "object" && "url" in input);
+  assert.match(String(input.url), /^http:\/\/127\.0\.0\.1:\d+\/$/);
 });
 
 test("a snapshot with no frame names the camera and the timeout", async (t) => {

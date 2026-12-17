@@ -155,7 +155,11 @@ class ChamberSource implements CameraSource {
   }
 
   async getVideoStream(): Promise<MediaObject> {
-    this.port ??= this.feed.listen();
+    // a failed listen is dropped so the next stream request listens again
+    this.port ??= this.feed.listen().catch((e: unknown) => {
+      this.port = undefined;
+      throw e;
+    });
     const url = `http://127.0.0.1:${await this.port}/`;
     this.client.start();
     // nothing else stops the client when the returned input is never opened

@@ -136,6 +136,22 @@ test("a timeout after the handshake points at the stream slots", async (t) => {
   assert.equal(errors[1], "chamber camera: no frames for 15s");
 });
 
+test("stop in a frame listener holds back the rest of the chunk", async (t) => {
+  const { client, sockets } = fakePrinter(t);
+  const seen: Buffer[] = [];
+  client.on("frame", (jpeg) => {
+    seen.push(jpeg);
+    client.stop();
+  });
+  client.start();
+  const [socket] = sockets;
+  assert.ok(socket);
+  socket.push(Buffer.concat([frame(jpegA), frame(jpegB)]));
+  await closed(socket);
+  assert.deepEqual(seen, [jpegA]);
+  assert.deepEqual(client.latest, jpegA);
+});
+
 test("stop resets the reconnect backoff", async (t) => {
   const { client, sockets } = fakePrinter(t);
   client.start();
