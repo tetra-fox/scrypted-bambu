@@ -22,6 +22,8 @@
           pnpm
           ffmpeg
         ];
+        # package.json cannot say "type": "module", tsc then rejects the sdk's default import.
+        # node warns on every src file it reparses as esm without this
         NODE_OPTIONS = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
       };
     });
