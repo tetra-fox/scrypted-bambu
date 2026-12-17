@@ -75,6 +75,7 @@ test("an identify that fails for settings changed since is not logged", async ()
   const printer = setUpPrinter();
   await printer.putSetting("host", "192.0.2.2");
   const [, identify] = connects;
+  assert.ok(identify);
   await printer.putSetting("accessCode", "87654321");
   identify.reject(new Error("printer refused the mqtt login: bad username or password"));
   await settled();
@@ -152,7 +153,7 @@ test("a snapshot with no frame names the camera and the timeout", async (t) => {
   const picture = printer.takePicture();
   expired.abort();
   await assert.rejects(picture, /chamber camera sent no frame within 10s/);
-  assert.deepEqual(timeout.mock.calls[0].arguments, [10000]);
+  assert.deepEqual(timeout.mock.calls[0]?.arguments, [10000]);
 });
 
 test("address and access code are stored trimmed", async () => {

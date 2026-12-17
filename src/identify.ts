@@ -50,7 +50,7 @@ export const readSerial = (host: string, verify: boolean): Promise<string> =>
       TIMEOUT_MS
     );
     socket.once("close", () => clearTimeout(deadline));
-    socket.once("error", (e) => reject(new Error(connectErrorMessage(e))));
+    socket.once("error", (e) => reject(new Error(connectErrorMessage(e), { cause: e })));
     socket.once("secureConnect", () => {
       const { CN } = socket.getPeerCertificate().subject ?? {};
       const serial = typeof CN === "string" ? CN : CN?.[0];

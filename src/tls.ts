@@ -30,7 +30,7 @@ export const connectPrinter = (
 };
 
 export const connectErrorMessage = (e: Error): string => {
-  const code = (e as NodeJS.ErrnoException).code;
+  const code = "code" in e && typeof e.code === "string" ? e.code : undefined;
   if (code === WRONG_PRINTER)
     return "a different printer answered at this address, check the ip address";
   if (code && CERTIFICATE_ERRORS.has(code))

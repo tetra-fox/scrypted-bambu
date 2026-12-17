@@ -41,6 +41,7 @@ test("a packet longer than 127 bytes split at every byte boundary", () => {
 test("connack is passed through with its return code", () => {
   const parser = new PacketParser();
   const [ack] = parser.push(Buffer.from([0x20, 2, 0, 5]));
+  assert.ok(ack);
   assert.equal(ack.type, 2);
   assert.equal(ack.body[1], 5);
 });

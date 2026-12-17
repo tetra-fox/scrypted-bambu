@@ -172,3 +172,20 @@ test("stop resets the reconnect backoff", async (t) => {
   t.mock.timers.tick(2000);
   assert.equal(sockets.length, 6);
 });
+
+test("start opens one connection and stop cancels the reconnect", async (t) => {
+  const { client, sockets } = fakePrinter(t);
+  client.start();
+  client.start();
+  assert.equal(sockets.length, 1);
+  const [socket] = sockets;
+  assert.ok(socket);
+  socket.destroy(new Error("refused"));
+  await closed(socket);
+  // the client is waiting to retry
+  client.start();
+  assert.equal(sockets.length, 1);
+  client.stop();
+  t.mock.timers.tick(30000);
+  assert.equal(sockets.length, 1);
+});

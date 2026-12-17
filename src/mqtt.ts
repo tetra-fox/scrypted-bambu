@@ -67,7 +67,7 @@ export class PacketParser {
       do {
         if (offset > MAX_LENGTH_BYTES) throw new Error(MALFORMED);
         if (offset >= this.pending.length) return packets;
-        byte = this.pending[offset++];
+        byte = this.pending.readUInt8(offset++);
         length += (byte & 0x7f) * multiplier;
         multiplier *= 128;
       } while (byte & 0x80);
@@ -75,7 +75,7 @@ export class PacketParser {
         throw new Error(`printer sent an mqtt packet over ${MAX_PACKET_BYTES} bytes`);
       if (this.pending.length < offset + length) return packets;
       packets.push({
-        type: this.pending[0] >> 4,
+        type: this.pending.readUInt8(0) >> 4,
         body: this.pending.subarray(offset, offset + length)
       });
       this.pending = this.pending.subarray(offset + length);
@@ -149,7 +149,7 @@ export class MqttClient extends EventEmitter<{ message: [Message]; error: [Error
           socket.destroy(new Error(MALFORMED));
           return;
         }
-        const code = body[1];
+        const code = body.readUInt8(1);
         if (code !== 0) {
           socket.destroy();
           reject(
@@ -161,7 +161,7 @@ export class MqttClient extends EventEmitter<{ message: [Message]; error: [Error
       };
       socket.on("error", (e) => {
         if (phase === "open") client.emit("error", e);
-        else reject(new Error(connectErrorMessage(e)));
+        else reject(new Error(connectErrorMessage(e), { cause: e }));
       });
       socket.on("secureConnect", () => {
         const header = Buffer.concat([

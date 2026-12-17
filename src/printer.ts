@@ -104,13 +104,23 @@ export const detectCamera = (host: string): Promise<CameraKind> => {
 };
 
 interface CameraSource {
-  getVideoStreamOptions(): ResponseMediaStreamOptions[];
+  readonly streamOptions: ResponseMediaStreamOptions;
   getVideoStream(): Promise<MediaObject>;
   takePicture?(): Promise<Buffer>;
   release(): void;
 }
 
 class ChamberSource implements CameraSource {
+  readonly streamOptions: ResponseMediaStreamOptions = {
+    id: "chamber",
+    name: "Chamber",
+    container: "mjpeg",
+    tool: "ffmpeg",
+    source: "local",
+    // after the rebroadcast transcode
+    video: { codec: "h264" },
+    audio: NO_AUDIO
+  };
   private readonly printer: BambuPrinter;
   private readonly client: ChamberClient;
   private readonly feed: FrameFeed;
@@ -139,21 +149,6 @@ class ChamberSource implements CameraSource {
     this.client.on("frame", (frame) => this.feed.push(frame));
   }
 
-  getVideoStreamOptions(): ResponseMediaStreamOptions[] {
-    return [
-      {
-        id: "chamber",
-        name: "Chamber",
-        container: "mjpeg",
-        tool: "ffmpeg",
-        source: "local",
-        // after the rebroadcast transcode
-        video: { codec: "h264" },
-        audio: NO_AUDIO
-      }
-    ];
-  }
-
   async getVideoStream(): Promise<MediaObject> {
     // a failed listen is dropped so the next stream request listens again
     this.port ??= this.feed.listen().catch((e: unknown) => {
@@ -169,7 +164,7 @@ class ChamberSource implements CameraSource {
       inputArguments: chamberInputArguments(url),
       // marked rebroadcast only in the sdk, rebroadcast is the consumer
       h264EncoderArguments: splitArguments(this.printer.storageSettings.values.encoderArguments),
-      mediaStreamOptions: this.getVideoStreamOptions()[0]
+      mediaStreamOptions: this.streamOptions
     };
     return mediaManager.createFFmpegMediaObject(input, { sourceId: this.printer.id });
   }
@@ -185,7 +180,9 @@ class ChamberSource implements CameraSource {
       return frame;
     } catch (e) {
       if (!signal.aborted) throw e;
-      throw new Error(`chamber camera sent no frame within ${SNAPSHOT_TIMEOUT_MS / 1000}s`);
+      throw new Error(`chamber camera sent no frame within ${SNAPSHOT_TIMEOUT_MS / 1000}s`, {
+        cause: e
+      });
     }
   }
 
@@ -204,32 +201,26 @@ class ChamberSource implements CameraSource {
 }
 
 class RtspSource implements CameraSource {
+  readonly streamOptions: ResponseMediaStreamOptions = {
+    id: "rtsp",
+    name: "Chamber",
+    container: "rtsp",
+    source: "local",
+    video: { codec: "h264" },
+    audio: NO_AUDIO
+  };
   private readonly printer: BambuPrinter;
 
   constructor(printer: BambuPrinter) {
     this.printer = printer;
   }
 
-  getVideoStreamOptions(): ResponseMediaStreamOptions[] {
-    return [
-      {
-        id: "rtsp",
-        name: "Chamber",
-        container: "rtsp",
-        source: "local",
-        video: { codec: "h264" },
-        audio: NO_AUDIO
-      }
-    ];
-  }
-
   async getVideoStream(): Promise<MediaObject> {
     const { host, accessCode } = this.printer.storageSettings.values;
-    const vso = this.getVideoStreamOptions()[0];
     const ret: MediaStreamUrl = {
       url: `rtsps://bblp:${encodeURIComponent(accessCode)}@${host}:${RTSP_PORT}/streaming/live/1`,
-      container: vso.container,
-      mediaStreamOptions: vso
+      container: this.streamOptions.container,
+      mediaStreamOptions: this.streamOptions
     };
     return this.printer.createMediaObject(ret, ScryptedMimeTypes.MediaStreamUrl);
   }
@@ -503,7 +494,7 @@ export class BambuPrinter
   }
 
   async getVideoStreamOptions(): Promise<ResponseMediaStreamOptions[]> {
-    return this.getSource().getVideoStreamOptions();
+    return [this.getSource().streamOptions];
   }
 
   async getVideoStream(): Promise<MediaObject> {
