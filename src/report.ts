@@ -24,17 +24,35 @@ export const ledctrl = (node: string, on: boolean) => ({
   }
 });
 
-export interface Report {
-  print?: { lights_report?: { node?: string; mode?: string }[] };
-}
+// what the printer sent, so every field is checked where it is read
+export type Report = Record<string, unknown>;
+
+export const record = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? // checked on the lines above to be a non-null object
+      (value as Record<string, unknown>)
+    : undefined;
+
+export const parseReport = (payload: Buffer): Report | undefined => {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(payload.toString());
+  } catch {
+    // a payload that is not json is not a report either, the caller decides what to log
+    return undefined;
+  }
+  return record(parsed);
+};
 
 // h2 and x2 printers report chamber_light2 next to chamber_light
 export const chamberLightModes = (report: Report): Record<string, string> | undefined => {
-  const lights = report.print?.lights_report;
-  if (!lights) return undefined;
+  const lights = record(report.print)?.lights_report;
+  if (!Array.isArray(lights)) return undefined;
   const modes: Record<string, string> = {};
-  for (const { node, mode } of lights) {
-    if (node?.startsWith("chamber_light") && mode) modes[node] = mode;
+  for (const light of lights) {
+    const { node, mode } = record(light) ?? {};
+    if (typeof node !== "string" || typeof mode !== "string") continue;
+    if (node.startsWith("chamber_light") && mode) modes[node] = mode;
   }
   return modes;
 };
@@ -104,14 +122,9 @@ export class ReportClient extends EventEmitter<{ report: [Report] }> {
       this.retry();
     });
     client.on("message", ({ payload }) => {
-      let report: Report;
-      try {
-        report = JSON.parse(payload.toString());
-      } catch (e) {
-        this.console.error("printer mqtt: report is not json:", (e as Error).message);
-        return;
-      }
-      this.emit("report", report);
+      const report = parseReport(payload);
+      if (report) this.emit("report", report);
+      else this.console.error("printer mqtt: report is not a json object");
     });
     client.subscribe(reportTopic(this.serial));
     // p1 and a1 printers send partial reports, this asks for the full state once

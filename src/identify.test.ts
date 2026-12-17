@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { syncBuiltinESMExports } from "node:module";
+import net from "node:net";
 import { test } from "node:test";
+import tls, { type TLSSocket } from "node:tls";
 
-import { modelFromModules } from "./identify.ts";
+import { modelFromModules, readSerial } from "./identify.ts";
 
 test("p1p on 2023 firmware, no product name", () => {
   assert.equal(
@@ -35,4 +38,20 @@ test("legacy board table", () => {
 test("unknown boards give no model rather than a wrong one", () => {
   assert.equal(modelFromModules([{ hw_ver: "AP09", project_name: "Z9" }]), undefined);
   assert.equal(modelFromModules([]), undefined);
+});
+
+test("a peer that never finishes the tls handshake is given up on", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const socket = new net.Socket();
+  // stands in for a connection that stays silent, only net.Socket members are reached
+  t.mock.method(tls, "connect", () => socket as TLSSocket);
+  syncBuiltinESMExports();
+  t.after(() => {
+    t.mock.restoreAll();
+    syncBuiltinESMExports();
+  });
+  const serial = readSerial("printer", false);
+  t.mock.timers.tick(10000);
+  await assert.rejects(serial, { message: "printer did not answer the tls handshake" });
+  assert.ok(socket.destroyed);
 });

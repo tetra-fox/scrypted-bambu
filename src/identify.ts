@@ -1,5 +1,5 @@
 import { MQTT_PORT, MqttClient } from "./mqtt.ts";
-import { PUSHALL, reportTopic, requestTopic } from "./report.ts";
+import { PUSHALL, parseReport, record, reportTopic, requestTopic } from "./report.ts";
 import { connectErrorMessage, connectPrinter } from "./tls.ts";
 
 export interface PrinterIdentity {
@@ -22,11 +22,34 @@ export interface VersionModule {
 
 const REPORT_GRACE_MS = 3000;
 const TIMEOUT_MS = 10000;
+const PRODUCT_PREFIX = "Bambu Lab ";
+
+const text = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+
+const versionModules = (list: unknown): VersionModule[] =>
+  (Array.isArray(list) ? list : []).flatMap((item: unknown) => {
+    const entry = record(item);
+    if (!entry) return [];
+    return {
+      name: text(entry.name),
+      project_name: text(entry.project_name),
+      product_name: text(entry.product_name),
+      sw_ver: text(entry.sw_ver),
+      hw_ver: text(entry.hw_ver),
+      sn: text(entry.sn)
+    };
+  });
 
 // the printer's certificate is issued to its serial number
 export const readSerial = (host: string, verify: boolean): Promise<string> =>
   new Promise((resolve, reject) => {
     const socket = connectPrinter(host, MQTT_PORT, undefined, verify);
+    const deadline = setTimeout(
+      () => socket.destroy(new Error("printer did not answer the tls handshake")),
+      TIMEOUT_MS
+    );
+    socket.once("close", () => clearTimeout(deadline));
     socket.once("error", (e) => reject(new Error(connectErrorMessage(e))));
     socket.once("secureConnect", () => {
       const { CN } = socket.getPeerCertificate().subject ?? {};
@@ -40,8 +63,8 @@ export const readSerial = (host: string, verify: boolean): Promise<string> =>
 // firmware from 2024 on reports a product name. older firmware is told apart by the
 // ap board revision and project code, which bambu reused across models later on
 export const modelFromModules = (modules: VersionModule[]): string | undefined => {
-  const named = modules.find((m) => m.product_name?.startsWith("Bambu Lab "));
-  if (named) return named.product_name!.slice("Bambu Lab ".length);
+  const named = modules.map((m) => m.product_name).find((n) => n?.startsWith(PRODUCT_PREFIX));
+  if (named) return named.slice(PRODUCT_PREFIX.length);
   const ap = modules.find((m) => m.hw_ver?.startsWith("AP"));
   if (!ap) return undefined;
   if (ap.hw_ver === "AP02") return "X1E";
@@ -77,17 +100,19 @@ export const identifyPrinter = async (
       ).unref();
     });
     client.on("message", ({ payload }) => {
-      const message = JSON.parse(payload.toString());
-      if (message.info?.command === "get_version") {
-        const modules: VersionModule[] = message.info.module ?? [];
+      const report = parseReport(payload);
+      const info = record(report?.info);
+      if (info?.command === "get_version") {
+        const modules = versionModules(info.module);
         identity.model = modelFromModules(modules);
         identity.firmware = modules.find((m) => m.name === "ota")?.sw_ver;
         identity.hardware = modules.find((m) => m.hw_ver?.startsWith("AP"))?.hw_ver;
         gotVersion();
       }
-      if (message.print?.nozzle_diameter !== undefined) {
-        identity.nozzleDiameter = message.print.nozzle_diameter;
-        identity.nozzleType = message.print.nozzle_type;
+      const print = record(report?.print);
+      if (print?.nozzle_diameter !== undefined) {
+        identity.nozzleDiameter = text(print.nozzle_diameter);
+        identity.nozzleType = text(print.nozzle_type);
         gotReport();
       }
     });

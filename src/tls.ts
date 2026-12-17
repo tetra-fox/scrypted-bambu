@@ -24,8 +24,9 @@ export const connectPrinter = (
   verify: boolean
 ): TLSSocket => {
   if (!verify) return connect({ host, port, rejectUnauthorized: false });
-  if (serial) return connect({ host, port, ca: BAMBU_CA, servername: serial });
-  return connect({ host, port, ca: BAMBU_CA, checkServerIdentity: () => undefined });
+  if (serial === undefined)
+    return connect({ host, port, ca: BAMBU_CA, checkServerIdentity: () => undefined });
+  return connect({ host, port, ca: BAMBU_CA, servername: serial });
 };
 
 export const connectErrorMessage = (e: Error): string => {
