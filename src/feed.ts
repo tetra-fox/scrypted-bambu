@@ -30,7 +30,8 @@ export class FrameFeed {
         this.onClientCount(this.clients.size);
       });
       // lets ffmpeg probe without waiting for the next frame
-      if (this.latest) this.write(response, this.latest);
+      const frame = this.fresh();
+      if (frame) this.write(response, frame);
       this.startPacing();
       this.onClientCount(this.clients.size);
     });
@@ -55,8 +56,13 @@ export class FrameFeed {
   private startPacing() {
     if (this.pacer) return;
     this.pacer = setInterval(() => {
-      if (this.latest && Date.now() - this.latestAt < this.staleMs) this.broadcast(this.latest);
+      const frame = this.fresh();
+      if (frame) this.broadcast(frame);
     }, this.paceMs);
+  }
+
+  private fresh(): Buffer | undefined {
+    return Date.now() - this.latestAt < this.staleMs ? this.latest : undefined;
   }
 
   private stopPacing() {
