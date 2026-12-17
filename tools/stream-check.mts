@@ -12,17 +12,22 @@ import {
 } from "../src/pipeline.ts";
 
 const [host, accessCode, seconds = "12"] = process.argv.slice(2);
-if (!host || !accessCode) {
+const durationMs = Number(seconds) * 1000;
+if (!host || !accessCode || !Number.isFinite(durationMs) || durationMs <= 0) {
   console.error("usage: node tools/stream-check.mts <host> <access code> [seconds]");
   process.exit(2);
 }
 
+const serial = await readSerial(host, true).catch((e: unknown) => {
+  console.error("stream-check:", e instanceof Error ? e.message : e);
+  process.exit(1);
+});
 const feed = new FrameFeed(
   (count) => console.log(`feed clients: ${count}`),
   FRAME_PACING_MS,
   STALE_FRAME_MS
 );
-const client = new ChamberClient(host, accessCode, await readSerial(host, true), true, console);
+const client = new ChamberClient(host, accessCode, serial, true, console);
 client.on("frame", (frame) => feed.push(frame));
 client.start();
 
@@ -55,12 +60,21 @@ ffmpeg.stdout.on("data", (chunk: Buffer) => {
 });
 
 const started = Date.now();
-setTimeout(() => ffmpeg.kill("SIGINT"), Number(seconds) * 1000);
+const deadline = setTimeout(() => ffmpeg.kill("SIGINT"), durationMs);
+// close follows a failed spawn too
+ffmpeg.on("error", (e) => console.error("stream-check: ffmpeg:", e.message));
 // progress is flushed on exit
 ffmpeg.on("close", () => {
+  clearTimeout(deadline);
+  const frames = Number(progress.frame ?? 0);
   console.log(
-    `encoded: ${progress.frame} frames, out_time ${progress.out_time} in ${((Date.now() - started) / 1000).toFixed(1)}s`
+    `encoded: ${frames} frames, out_time ${progress.out_time ?? "N/A"} in ${((Date.now() - started) / 1000).toFixed(1)}s`
   );
+  // ffmpeg exits 255 after the SIGINT, so the frame count tells a working pipeline apart
+  if (frames === 0) {
+    console.error("stream-check: ffmpeg encoded no frames");
+    process.exitCode = 1;
+  }
   client.stop();
   feed.close();
 });

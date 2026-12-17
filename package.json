@@ -17,7 +17,7 @@
   "packageManager": "pnpm@12.29.0",
   "scripts": {
     "check": "tsc --noEmit",
-    "test": "node --test \"src/**/*.test.ts\"",
+    "test": "node --test \"src/**/*.test.ts\" \"tools/**/*.test.mts\"",
     "format": "oxfmt .",
     "lint": "oxfmt --check . && oxlint",
     "fmt": "pnpm format",
