@@ -81,7 +81,10 @@ const check = async ({ systemManager, mediaManager }: ScryptedClientStatic) => {
     await systemManager.removeDevice(id);
     console.log("removed:", id);
   } catch (e) {
-    console.error(`scrypted-check: failed, leaving device ${id} in place for inspection:`, e);
+    console.error(
+      `scrypted-check: failed, leaving device ${id} in place for inspection:`,
+      e instanceof Error ? e.message : e
+    );
     process.exitCode = 1;
   }
 };
