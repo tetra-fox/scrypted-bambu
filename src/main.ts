@@ -1,9 +1,10 @@
-import sdk, {
+import {
   type DeviceCreator,
   type DeviceCreatorSettings,
   type DeviceProvider,
   ScryptedDeviceBase,
   ScryptedDeviceType,
+  sdk,
   type Setting
 } from "@scrypted/sdk";
 
@@ -11,7 +12,6 @@ import { identifyPrinter } from "./identify.ts";
 import {
   ACCESS_CODE_DESCRIPTION,
   BambuPrinter,
-  type CameraKind,
   cameraForModel,
   detectCamera,
   infoFor,
@@ -72,13 +72,15 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
     const host = String(settings.host ?? "").trim();
     const accessCode = String(settings.accessCode ?? "").trim();
     if (!host || !accessCode) throw new Error("ip address and access code are required");
+    const requested = String(settings.camera ?? "auto");
+    if (requested !== "auto" && requested !== "chamber" && requested !== "rtsp")
+      throw new Error("camera must be auto, chamber or rtsp");
     const skipCertificateCheck = String(settings.skipCertificateCheck) === "true";
     const identity = await identifyPrinter(host, accessCode, !skipCertificateCheck);
-    const requested = String(settings.camera ?? "auto");
-    const camera: CameraKind =
+    const camera =
       requested === "auto"
         ? (cameraForModel(identity.model) ?? (await detectCamera(host)))
-        : (requested as CameraKind);
+        : requested;
 
     // the serial as native id makes adding the same printer twice update it instead
     const nativeId = identity.serial;
@@ -90,11 +92,7 @@ class BambuProvider extends ScryptedDeviceBase implements DeviceProvider, Device
       info: infoFor(host, identity)
     });
     const printer = await this.getDevice(nativeId);
-    // before the address and access code, storing those connects
-    printer.storageSettings.values.skipCertificateCheck = skipCertificateCheck;
-    printer.storageSettings.values.host = host;
-    printer.storageSettings.values.accessCode = accessCode;
-    printer.storageSettings.values.camera = camera;
+    await printer.configure({ host, accessCode, camera, skipCertificateCheck });
     return id;
   }
 

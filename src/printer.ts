@@ -1,7 +1,7 @@
 import { once } from "node:events";
 import { connect } from "node:net";
 
-import sdk, {
+import {
   type AudioStreamOptions,
   type Camera,
   type DeviceInformation,
@@ -16,6 +16,7 @@ import sdk, {
   ScryptedDeviceType,
   ScryptedInterface,
   ScryptedMimeTypes,
+  sdk,
   type Setting,
   type Settings,
   type SettingValue,
@@ -157,6 +158,8 @@ class ChamberSource implements CameraSource {
     this.port ??= this.feed.listen();
     const url = `http://127.0.0.1:${await this.port}/`;
     this.client.start();
+    // nothing else stops the client when the returned input is never opened
+    this.scheduleIdle();
     const input: FFmpegInput = {
       url,
       inputArguments: chamberInputArguments(url),
@@ -172,10 +175,14 @@ class ChamberSource implements CameraSource {
     if (this.client.latest && Date.now() - this.client.latestAt < SNAPSHOT_FRESH_MS)
       return this.client.latest;
     this.client.start();
-    const [frame] = await once(this.client, "frame", {
-      signal: AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS)
-    });
-    return frame;
+    const signal = AbortSignal.timeout(SNAPSHOT_TIMEOUT_MS);
+    try {
+      const [frame] = await once(this.client, "frame", { signal });
+      return frame;
+    } catch (e) {
+      if (!signal.aborted) throw e;
+      throw new Error(`chamber camera sent no frame within ${SNAPSHOT_TIMEOUT_MS / 1000}s`);
+    }
   }
 
   private scheduleIdle() {
@@ -247,6 +254,9 @@ class ChamberLight extends ScryptedDeviceBase implements OnOff {
   }
 }
 
+// createDevice trims too, a pasted space would otherwise fail the connection unseen
+const trimmed = (_: unknown, value: SettingValue) => String(value ?? "").trim();
+
 export class BambuPrinter
   extends ScryptedDeviceBase
   implements VideoCamera, Camera, Settings, DeviceProvider
@@ -255,12 +265,14 @@ export class BambuPrinter
     host: {
       title: "IP Address",
       placeholder: "192.168.1.50",
+      mapPut: trimmed,
       onPut: () => this.reconnect()
     },
     accessCode: {
       title: "Access Code",
       type: "password",
       description: ACCESS_CODE_DESCRIPTION,
+      mapPut: trimmed,
       onPut: () => this.reconnect()
     },
     camera: {
@@ -294,6 +306,9 @@ export class BambuPrinter
   private source?: CameraSource;
   private report?: ReportClient;
   private light?: ChamberLight;
+  // replaced by each restart, so an identify still running knows its settings are gone. only
+  // release leaves the current one aborted
+  private session = new AbortController();
   // mode by chamber light node, from reports and from setChamberLight
   private readonly lightModes: Record<string, string> = {};
 
@@ -327,6 +342,7 @@ export class BambuPrinter
   }
 
   release() {
+    this.session.abort();
     this.releaseCamera();
     this.report?.stop();
     this.report = undefined;
@@ -336,7 +352,7 @@ export class BambuPrinter
     return !this.storageSettings.values.skipCertificateCheck;
   }
 
-  // undefined while createDevice is storing host and access code one at a time
+  // undefined until createDevice has stored them, and when either field is cleared
   private credentials() {
     const { host, accessCode } = this.storageSettings.values;
     return host && accessCode ? { host, accessCode } : undefined;
@@ -382,6 +398,7 @@ export class BambuPrinter
   }
 
   private async register(info: DeviceInformation | undefined) {
+    if (this.session.signal.aborted) return;
     await deviceManager.onDeviceDiscovered({
       nativeId: this.nativeId,
       name: this.name!,
@@ -389,6 +406,12 @@ export class BambuPrinter
       interfaces: interfacesFor(this.storageSettings.values.camera),
       info
     });
+    await this.registerLight();
+  }
+
+  private async registerLight() {
+    // a deleted printer would get its light back
+    if (this.session.signal.aborted) return;
     await deviceManager.onDeviceDiscovered({
       nativeId: `${this.serial}-light`,
       providerNativeId: this.nativeId,
@@ -409,23 +432,53 @@ export class BambuPrinter
     this.light = undefined;
   }
 
-  private async applyCamera() {
+  private applyCamera() {
     this.releaseCamera();
-    await this.register(this.info);
+    this.register(this.info).catch((e: Error) =>
+      this.console.error("printer register:", e.message)
+    );
+  }
+
+  private restart() {
+    this.session.abort();
+    this.session = new AbortController();
+    this.releaseCamera();
+    this.startReports();
   }
 
   private reconnect() {
-    this.releaseCamera();
-    this.startReports();
+    this.restart();
     if (!this.credentials()) return;
     this.refreshInfo().catch((e: Error) => this.console.error("printer info:", e.message));
   }
 
+  // createDevice has identified the printer and registered the camera. storing the values
+  // through storageSettings would reconnect and identify once per value
+  async configure(settings: {
+    host: string;
+    accessCode: string;
+    camera: CameraKind;
+    skipCertificateCheck: boolean;
+  }) {
+    for (const [key, value] of Object.entries(settings)) this.storage.setItem(key, String(value));
+    this.restart();
+    await this.registerLight();
+    await this.onDeviceEvent(ScryptedInterface.Settings, undefined);
+  }
+
   async refreshInfo() {
+    const { signal } = this.session;
     const { host, accessCode } = this.storageSettings.values;
-    await this.register(
-      infoFor(host, await identifyPrinter(host, accessCode, this.verify, this.serial))
-    );
+    let identity: PrinterIdentity;
+    try {
+      identity = await identifyPrinter(host, accessCode, this.verify, this.serial);
+    } catch (e) {
+      // the failure is about settings that have changed since, or a deleted printer
+      if (signal.aborted) return;
+      throw e;
+    }
+    if (signal.aborted) return;
+    await this.register(infoFor(host, identity));
   }
 
   async getSettings(): Promise<Setting[]> {
