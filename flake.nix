@@ -22,8 +22,6 @@
           pnpm
           ffmpeg
         ];
-        # package.json has no "type": "module", so node warns on every src file it reparses as esm
-        NODE_OPTIONS = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
       };
     });
 }
