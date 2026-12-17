@@ -10,15 +10,19 @@ import {
   splitArguments,
   STALE_FRAME_MS
 } from "../src/pipeline.ts";
+import { SKIP_CERTIFICATE_CHECK, toolArguments } from "./args.mts";
 
-const [host, accessCode, seconds = "12"] = process.argv.slice(2);
+const { positionals, verify } = toolArguments();
+const [host, accessCode, seconds = "12"] = positionals;
 const durationMs = Number(seconds) * 1000;
 if (!host || !accessCode || !Number.isFinite(durationMs) || durationMs <= 0) {
-  console.error("usage: node tools/stream-check.mts <host> <access code> [seconds]");
+  console.error(
+    `usage: node tools/stream-check.mts [${SKIP_CERTIFICATE_CHECK}] <host> <access code> [seconds]`
+  );
   process.exit(2);
 }
 
-const serial = await readSerial(host, true).catch((e: unknown) => {
+const serial = await readSerial(host, verify).catch((e: unknown) => {
   console.error("stream-check:", e instanceof Error ? e.message : e);
   process.exit(1);
 });
@@ -27,7 +31,7 @@ const feed = new FrameFeed(
   FRAME_PACING_MS,
   STALE_FRAME_MS
 );
-const client = new ChamberClient(host, accessCode, serial, true, console);
+const client = new ChamberClient(host, accessCode, serial, verify, console);
 client.on("frame", (frame) => feed.push(frame));
 client.start();
 

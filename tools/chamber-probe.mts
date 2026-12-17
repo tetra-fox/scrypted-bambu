@@ -2,20 +2,24 @@ import { writeFileSync } from "node:fs";
 
 import { ChamberClient } from "../src/chamber.ts";
 import { readSerial } from "../src/identify.ts";
+import { SKIP_CERTIFICATE_CHECK, toolArguments } from "./args.mts";
 
 const FRAME_DEADLINE_MS = 30000;
 
-const [host, accessCode, count = "3"] = process.argv.slice(2);
+const { positionals, verify } = toolArguments();
+const [host, accessCode, count = "3"] = positionals;
 const wanted = Number(count);
 if (!host || !accessCode || !Number.isInteger(wanted) || wanted < 1) {
-  console.error("usage: node tools/chamber-probe.mts <host> <access code> [frames]");
+  console.error(
+    `usage: node tools/chamber-probe.mts [${SKIP_CERTIFICATE_CHECK}] <host> <access code> [frames]`
+  );
   process.exit(2);
 }
-const serial = await readSerial(host, true).catch((e: unknown) => {
+const serial = await readSerial(host, verify).catch((e: unknown) => {
   console.error("chamber-probe:", e instanceof Error ? e.message : e);
   process.exit(1);
 });
-const client = new ChamberClient(host, accessCode, serial, true, console);
+const client = new ChamberClient(host, accessCode, serial, verify, console);
 const firstFramePath = "/tmp/chamber-probe.jpg";
 const started = Date.now();
 let n = 0;

@@ -2,12 +2,14 @@ import { connectScryptedClient, type ScryptedClientStatic } from "@scrypted/clie
 import type { Camera, DeviceCreator, ScryptedDevice, Settings, VideoCamera } from "@scrypted/sdk";
 
 import { readSerial } from "../src/identify.ts";
+import { SKIP_CERTIFICATE_CHECK, toolArguments } from "./args.mts";
 
-const [scryptedHost, printerHost, accessCode] = process.argv.slice(2);
+const { positionals, verify } = toolArguments();
+const [scryptedHost, printerHost, accessCode] = positionals;
 const { SCRYPTED_USERNAME: username, SCRYPTED_PASSWORD: password } = process.env;
 if (!scryptedHost || !printerHost || !accessCode || !username || !password) {
   console.error(
-    "usage: SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts <scrypted host> <printer host> <access code>"
+    `usage: SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts [${SKIP_CERTIFICATE_CHECK}] <scrypted host> <printer host> <access code>`
   );
   process.exit(2);
 }
@@ -18,7 +20,7 @@ const check = async ({ systemManager, mediaManager }: ScryptedClientStatic) => {
 
   // the plugin keys a printer by its serial, so createDevice would overwrite a printer
   // that is already added and the removal below would delete it
-  const serial = await readSerial(printerHost, true);
+  const serial = await readSerial(printerHost, verify);
   const existing = Object.values(systemManager.getSystemState()).find(
     (state) => state.providerId?.value === provider.id && state.nativeId?.value === serial
   );
@@ -28,7 +30,8 @@ const check = async ({ systemManager, mediaManager }: ScryptedClientStatic) => {
     name: "scrypted-bambu check",
     host: printerHost,
     accessCode,
-    camera: "auto"
+    camera: "auto",
+    skipCertificateCheck: !verify
   });
   try {
     const printer = systemManager.getDeviceById<ScryptedDevice & Camera & VideoCamera & Settings>(

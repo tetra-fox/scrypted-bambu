@@ -82,12 +82,12 @@ pnpm fmt              # oxfmt
 The tools talk to a printer directly. `scrypted-check` also goes through a Scrypted server and refuses a printer the server already has:
 
 ```sh
-node tools/identify.mts <host> <access code>                  # serial, model, firmware, nozzle
-node tools/chamber-probe.mts <host> <access code> [frames]    # grabs 3 frames by default, saves the first to /tmp/chamber-probe.jpg
-node tools/stream-check.mts <host> <access code> [seconds]    # runs the plugin's ffmpeg pipeline, 12 seconds by default, prints the frame count and output time
+node tools/identify.mts [--skip-certificate-check] <host> <access code>                  # serial, model, firmware, nozzle
+node tools/chamber-probe.mts [--skip-certificate-check] <host> <access code> [frames]    # grabs 3 frames by default, saves the first to /tmp/chamber-probe.jpg
+node tools/stream-check.mts [--skip-certificate-check] <host> <access code> [seconds]    # runs the plugin's ffmpeg pipeline, 12 seconds by default, prints the frame count and output time
 
 # adds the printer, prints its info and the sizes of a snapshot and a stream frame, then removes it
-SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts <scrypted host> <printer host> <access code>
+SCRYPTED_USERNAME=.. SCRYPTED_PASSWORD=.. node tools/scrypted-check.mts [--skip-certificate-check] <scrypted host> <printer host> <access code>
 ```
 
 ## Credits
